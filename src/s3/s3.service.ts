@@ -41,4 +41,14 @@ export class S3Service {
     };
     return this.s3.getSignedUrlPromise('getObject', params);
   }
+
+  async generateViewUrl(key: string): Promise<string> {
+    const params = {
+      Bucket: 'nijat-resume',
+      Key: key,
+      Expires: 60 * 60,
+      ResponseContentDisposition: 'inline',
+    };
+    return this.s3.getSignedUrlPromise('getObject', params);
+  }
 }

@@ -36,6 +36,9 @@ model Projects {
   websiteLink String?
   techStack   TechStack[]
   category    String @default("AI")
+  thumbnail   String?
+  featured    Boolean @default(false)
+  sortOrder   Int     @default(0)
 }
 
 model TechStack {
