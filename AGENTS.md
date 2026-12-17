@@ -1,0 +1,118 @@
+# Agent instructions: portfolio-back
+
+REST API for the portfolio: projects, work experience, the résumé link, and R2
+upload/download URLs. This is its own Git repo (`HorrorOTB/Portfolio`). When it's checked
+out inside `../portfolio`, the root AGENTS.md there explains the Docker stack and how the
+frontend uses this API.
+
+## Stack
+
+NestJS 9, TypeScript (non-strict config), Prisma 6 with PostgreSQL, class-validator
+DTOs, AWS SDK v2 pointed at Cloudflare R2, Jest + Supertest. Runs on Node 20.
+
+## Paths
+
+- `src/main.ts`: bootstrap: CORS, global `ValidationPipe`, listens on `PORT` (default 3000).
+- `src/<feature>/`: `projects`, `experience`, `resume`, `s3`. Each has a module,
+  controller, service and `dto/`.
+- `src/prisma/`: `PrismaService` and its module.
+- `prisma/schema.prisma`: data model. `prisma/migrations/`: SQL migrations.
+  `prisma/demo-data.sql`: idempotent demo content.
+- `test/`: e2e tests (`jest-e2e.json`). Unit tests are `*.spec.ts` next to the code in `src/`.
+
+## Commands
+
+| Task             | Command                                   |
+| ---------------- | ----------------------------------------- |
+| Install          | `npm install --legacy-peer-deps`          |
+| Generate client  | `npx prisma generate`                     |
+| Dev server       | `npm run start:dev` (http://localhost:3000) |
+| Lint             | `npm run lint` (note: runs with `--fix`)  |
+| Type check       | `npx tsc --noEmit`                        |
+| Unit tests       | `npm test`                                |
+| E2E tests        | `npm run test:e2e`                        |
+| Build            | `npm run build`                           |
+| Format a file    | `npx prettier --write <file>`             |
+
+- `npm run lint` rewrites files. Check the diff afterwards and keep only fixes in files
+  you touched.
+- Don't run `npm run format`: it reformats every file in `src/` and `test/`.
+- If the API or the Docker stack is already running, use it. Don't start another
+  instance on a different port.
+- Use npm. `package-lock.json` is what Docker and Vercel install from; don't regenerate
+  `bun.lockb`.
+
+## Environment
+
+`DATABASE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `AWS_ENDPOINT` (the R2
+endpoint) and `PORT`. The bucket name `nijat-resume` is hard-coded in `s3.service.ts`.
+Never commit, print, overwrite or delete `.env`. Add new variables to `.env.example`
+with placeholder values.
+
+## Database
+
+- The migrations are behind the schema: `Experience.sortOrder`, `Projects.category`
+  and `TechStack` appear in no migration, so earlier changes were applied with
+  `prisma db push`. Don't run `prisma migrate dev`, `migrate reset` or `db push`
+  against any database other than a throwaway local one without asking first. Ask
+  how to apply schema changes before you make them.
+- Run `npx prisma generate` after every schema change.
+- Use Prisma queries; never build SQL from strings. Watch for N+1 queries with
+  relations (`Projects` ↔ `TechStack`) and use `include`/`select`.
+- Keep `demo-data.sql` idempotent and in step with the schema.
+
+## API conventions
+
+- Every body uses a class-validator DTO; update DTOs are `PartialType` of the create
+  DTO. Parse ids with `ParseIntPipe`.
+- Throw Nest HTTP exceptions (`NotFoundException`, `BadRequestException`, …) with a
+  clear message. Never return stack traces or Prisma error details.
+- The frontend copies these shapes by hand in `portfolio-front/src/types/`. When a
+  DTO or response changes, say so and update the frontend too. Keep changes backward
+  compatible, because the two apps deploy separately.
+- Match the existing style: single quotes, trailing commas (`.prettierrc`), one module
+  per feature, logic in services and not in controllers.
+
+## Known security gaps
+
+These already exist. Don't extend them, and fix them only when asked:
+- No route has authentication. Anyone can create, edit or delete content and request
+  upload URLs; the frontend's admin login is client-side only.
+- CORS allows every origin (`origin: '*'`).
+- `ValidationPipe` has no `whitelist`/`forbidNonWhitelisted`, so unknown fields pass through.
+- `/s3/presigned-url` signs any filename and content type, with no size limit.
+When a task touches these areas, point out the gap instead of silently copying the pattern.
+
+## Code
+
+- The tsconfig is loose (`strictNullChecks` and `noImplicitAny` are off). Write new
+  code as if it were strict anyway: explicit types, null checks, no `any`, no
+  suppression comments. Don't change the tsconfig unless asked.
+- Don't log secrets, signed URLs or request bodies containing personal data. Use Nest's
+  `Logger`, not `console.log`.
+- Make focused changes; don't refactor or reformat code the task doesn't touch.
+
+## Testing
+
+- Add a focused test for every changed behaviour or bug fix. Use a service unit test
+  with a mocked `PrismaService`, or a Supertest e2e test for routes, covering the happy
+  path, validation errors and not-found cases.
+- The e2e suite needs a database. Point `DATABASE_URL` at a throwaway local database,
+  never at production.
+- `test/app.e2e-spec.ts` expects `GET /` to return "Hello World!". Update it if you
+  change that route.
+
+## Validation
+
+Run lint, type check, `npm test` and `npm run build`. For API changes, also call the
+changed endpoints against the running local API. Report what you ran and what failed,
+and say which failures already existed.
+
+## Git
+
+- Branch from `dev-latest` with a name like `feat/kebab-name` or `fix/kebab-name`.
+  `dev-latest` goes into `master` by pull request.
+- Conventional Commits with a scope (`fix(content): …`, `fix(deploy): …`), grouped by
+  feature. No AI attribution or `Co-Authored-By` trailers.
+- Don't merge, push or deploy unless asked. The deploy targets are Vercel
+  (`npm run vercel-build`) and Railway, which starts on the `PORT` it assigns.
