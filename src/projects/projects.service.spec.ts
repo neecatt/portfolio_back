@@ -152,6 +152,38 @@ describe('ProjectsService', () => {
     });
   });
 
+  it('ignores fields that are not project columns', async () => {
+    prisma.projects.update.mockResolvedValue(makeProject());
+    prisma.projects.create.mockResolvedValue(makeProject());
+    const echoedBack = {
+      id: 3,
+      title: 'Edited',
+      thumbnailUrl: 'https://signed.example/projects/cover.png',
+      techStack: [],
+    };
+
+    await service.update(3, echoedBack as unknown as { title: string });
+    await service.create({
+      ...echoedBack,
+      description: 'Desc',
+    } as unknown as { title: string; description: string; techStack: [] });
+
+    expect(prisma.projects.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: {
+        title: 'Edited',
+        techStack: { connectOrCreate: [] },
+      },
+    });
+    expect(prisma.projects.create).toHaveBeenCalledWith({
+      data: {
+        title: 'Edited',
+        description: 'Desc',
+        techStack: { connectOrCreate: [] },
+      },
+    });
+  });
+
   it('passes featured and sortOrder through on update', async () => {
     prisma.projects.update.mockResolvedValue(makeProject());
 

@@ -13,6 +13,34 @@ export type ProjectResponse = ProjectWithTechStack & {
   thumbnailUrl: string | null;
 };
 
+type ProjectColumns = Omit<CreateProjectDto, 'techStack'>;
+
+// Columns a request may write. The admin panel sends whole project objects
+// back (id, techStack objects, computed thumbnailUrl), and the global
+// ValidationPipe doesn't strip unknown fields, so pick what Prisma accepts.
+const PROJECT_COLUMNS: (keyof ProjectColumns)[] = [
+  'title',
+  'description',
+  'githubLink',
+  'websiteLink',
+  'category',
+  'thumbnail',
+  'featured',
+  'sortOrder',
+];
+
+const pickProjectColumns = (
+  dto: Partial<CreateProjectDto>,
+): Partial<ProjectColumns> => {
+  const data: Partial<ProjectColumns> = {};
+  for (const key of PROJECT_COLUMNS) {
+    if (dto[key] !== undefined) {
+      Object.assign(data, { [key]: dto[key] });
+    }
+  }
+  return data;
+};
+
 @Injectable()
 export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
@@ -49,7 +77,8 @@ export class ProjectsService {
   }
 
   async create(createProjectDto: CreateProjectDto) {
-    const { techStack, ...projectData } = createProjectDto;
+    const { techStack } = createProjectDto;
+    const projectData = pickProjectColumns(createProjectDto);
 
     const existingTechStack = await this.prisma.techStack.findMany({
       where: {
@@ -70,7 +99,7 @@ export class ProjectsService {
 
     return await this.prisma.projects.create({
       data: {
-        ...projectData,
+        ...(projectData as ProjectColumns),
         techStack: {
           connectOrCreate: techStackData,
         },
@@ -106,7 +135,8 @@ export class ProjectsService {
   }
 
   async update(id: number, updateProjectDto: UpdateProjectDto) {
-    const { techStack, ...projectData } = updateProjectDto;
+    const { techStack } = updateProjectDto;
+    const projectData = pickProjectColumns(updateProjectDto);
 
     let techStackData = [];
     if (techStack) {
