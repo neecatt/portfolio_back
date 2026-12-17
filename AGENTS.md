@@ -51,11 +51,26 @@ with placeholder values.
 
 ## Database
 
-- The migrations are behind the schema: `Experience.sortOrder`, `Projects.category`
-  and `TechStack` appear in no migration, so earlier changes were applied with
-  `prisma db push`. Don't run `prisma migrate dev`, `migrate reset` or `db push`
-  against any database other than a throwaway local one without asking first. Ask
-  how to apply schema changes before you make them.
+- Schema changes ship as migrations in `prisma/migrations/`, applied with
+  `prisma migrate deploy`. `20261218000000_baseline_existing_schema` caught the history
+  up with tables that earlier `db push` runs created; it is idempotent and drops nothing.
+  Write new migrations the same way: additive, and safe to run on a database that may
+  already have the change.
+- The database still holds a few objects the schema doesn't know about (the legacy
+  `File` table, `Experience.header`, and leftovers of the reverted July 2026 showcase
+  migration such as `Projects.slug` and the `Profile`/`ProjectMedia` tables). Leave them
+  alone unless asked; `migrate diff` will list them.
+- A database where the July migration failed has a failed row in `_prisma_migrations`,
+  and `migrate deploy` stops with P3009. Clear it with
+  `npx prisma migrate resolve --rolled-back 20260722000000_showcase_upgrade`. Only that
+  bookkeeping row changes.
+- Apply to the local Docker database from the host:
+  `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio npx prisma migrate deploy`.
+  The backend container doesn't migrate on start, on purpose: Railway builds the same
+  Dockerfile.
+- Don't run `prisma migrate dev`, `migrate reset` or `db push` against any database
+  other than a throwaway local one without asking first. Production migrations are run
+  by the owner; ask how to apply schema changes before you make them.
 - Run `npx prisma generate` after every schema change.
 - Use Prisma queries; never build SQL from strings. Watch for N+1 queries with
   relations (`Projects` ↔ `TechStack`) and use `include`/`select`.
