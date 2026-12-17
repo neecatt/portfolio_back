@@ -1,7 +1,7 @@
 # Agent instructions: portfolio-back
 
 REST API for the portfolio: projects, work experience, the résumé link, and R2
-upload/download URLs. This is its own Git repo (`HorrorOTB/Portfolio`). When it's checked
+upload/download URLs. This is its own Git repo (`neecatt/portfolio_back`). When it's checked
 out inside `../portfolio`, the root AGENTS.md there explains the Docker stack and how the
 frontend uses this API.
 
