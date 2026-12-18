@@ -12,7 +12,9 @@ DTOs, AWS SDK v2 pointed at Cloudflare R2, Jest + Supertest. Runs on Node 20.
 
 ## Paths
 
-- `src/main.ts`: bootstrap: CORS, global `ValidationPipe`, listens on `PORT` (default 3000).
+- `src/main.ts`: bootstrap; listens on `PORT` (default 3000). `src/app.setup.ts`:
+  `configureApp()` sets trust proxy, CORS and the global `ValidationPipe`
+  (`whitelist: true`). The e2e tests call it too, so the tests see the same setup.
 - `src/<feature>/`: `projects`, `experience`, `education`, `resume`, `s3`. Each has a module,
   controller, service and `dto/`.
 - `src/prisma/`: `PrismaService` and its module.
@@ -52,6 +54,10 @@ Admin sign-in (see `src/auth/`): `ADMIN_SESSION_SECRET` (32+ characters),
 optional `WEBAUTHN_RP_NAME`, and `ADMIN_SETUP_TOKEN` (24+ characters; set it only to
 enrol or recover a passkey, then remove it). Without the first three, every guarded
 route answers 503: it fails closed.
+
+`TRUST_PROXY_HOPS`: how many reverse proxies sit in front of the API (1 on Railway,
+empty locally). The sign-in rate limit keys on the client IP, so without it every
+request behind a proxy shares one limit.
 
 Never commit, print, overwrite or delete `.env`. Add new variables to `.env.example`
 with placeholder values.
@@ -105,14 +111,21 @@ with placeholder values.
   `@UseGuards(AdminGuard)`. The guard needs a valid bearer token whose passkey still
   exists, so removing a passkey ends its sessions. Put the guard on every new write route.
 - Public reads (`GET` lists and items, `/s3/download-url`, `/auth/status`) stay open.
+  `/s3/download-url` only signs a file that a `Resume` row links to.
+- The four `/auth/register/*` and `/auth/login/*` routes have `AuthRateLimitGuard`
+  (20 requests a minute per IP, in memory). Registering while signed in checks the
+  session the same way the guard does, so a revoked passkey's token can't add a key.
+- Open challenges are capped at 200; the oldest are dropped first, so a flood can't
+  lock the owner out.
 
 ## Known security gaps
 
 These already exist. Don't extend them, and fix them only when asked:
 - CORS allows every origin (`origin: '*'`). Sessions are bearer tokens, not cookies, so
   this doesn't expose them, but the API is callable from any site.
-- `/s3/download-url` signs a download URL for any key in the bucket, for anyone.
-- `ValidationPipe` has no `whitelist`/`forbidNonWhitelisted`, so unknown fields pass through.
+- Unknown body fields are stripped (`whitelist`), not rejected (no
+  `forbidNonWhitelisted`).
+- No security headers (CSP, HSTS and so on) are set.
 - `/s3/presigned-url` (admin only) signs any filename and content type, with no size limit.
 When a task touches these areas, point out the gap instead of silently copying the pattern.
 
@@ -131,7 +144,11 @@ When a task touches these areas, point out the gap instead of silently copying t
   with a mocked `PrismaService`, or a Supertest e2e test for routes, covering the happy
   path, validation errors and not-found cases.
 - The e2e suite needs a database. Point `DATABASE_URL` at a throwaway local database,
-  never at production.
+  never at production. For example, with the Docker stack running:
+  `docker compose exec -T db createdb -U postgres pk_e2e`, then
+  `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pk_e2e npx prisma migrate deploy`
+  and `DATABASE_URL=… npm run test:e2e`; drop the database afterwards.
+  `test/security.e2e-spec.ts` covers the guards, validation and download checks.
 - `test/app.e2e-spec.ts` expects `GET /` to return "Hello World!". Update it if you
   change that route.
 
