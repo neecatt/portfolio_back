@@ -7,7 +7,9 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
+import { AdminGuard } from 'src/auth/admin.guard';
 import { EducationService } from './education.service';
 import { CreateEducationDto } from './dto/create-education.dto';
 import { UpdateEducationDto } from './dto/update-education.dto';
@@ -16,6 +18,7 @@ import { UpdateEducationDto } from './dto/update-education.dto';
 export class EducationController {
   constructor(private readonly educationService: EducationService) {}
 
+  @UseGuards(AdminGuard)
   @Post()
   create(@Body() createEducationDto: CreateEducationDto) {
     return this.educationService.create(createEducationDto);
@@ -31,6 +34,7 @@ export class EducationController {
     return this.educationService.findOne(id);
   }
 
+  @UseGuards(AdminGuard)
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -39,6 +43,7 @@ export class EducationController {
     return this.educationService.update(id, updateEducationDto);
   }
 
+  @UseGuards(AdminGuard)
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.educationService.remove(id);

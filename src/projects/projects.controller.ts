@@ -7,7 +7,9 @@ import {
   Param,
   Delete,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
+import { AdminGuard } from 'src/auth/admin.guard';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -16,6 +18,7 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  @UseGuards(AdminGuard)
   @Post()
   async create(@Body() createProjectDto: CreateProjectDto) {
     return await this.projectsService.create(createProjectDto);
@@ -31,6 +34,7 @@ export class ProjectsController {
     return await this.projectsService.findOne(id);
   }
 
+  @UseGuards(AdminGuard)
   @Patch(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
@@ -39,6 +43,7 @@ export class ProjectsController {
     return await this.projectsService.update(id, updateProjectDto);
   }
 
+  @UseGuards(AdminGuard)
   @Delete(':id')
   async remove(@Param('id', ParseIntPipe) id: number) {
     return await this.projectsService.remove(id);

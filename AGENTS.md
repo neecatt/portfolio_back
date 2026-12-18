@@ -46,6 +46,13 @@ DTOs, AWS SDK v2 pointed at Cloudflare R2, Jest + Supertest. Runs on Node 20.
 
 `DATABASE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `AWS_ENDPOINT` (the R2
 endpoint) and `PORT`. The bucket name `nijat-resume` is hard-coded in `s3.service.ts`.
+
+Admin sign-in (see `src/auth/`): `ADMIN_SESSION_SECRET` (32+ characters),
+`WEBAUTHN_RP_ID` (the site's domain), `WEBAUTHN_ORIGINS` (comma-separated origins),
+optional `WEBAUTHN_RP_NAME`, and `ADMIN_SETUP_TOKEN` (24+ characters; set it only to
+enrol or recover a passkey, then remove it). Without the first three, every guarded
+route answers 503: it fails closed.
+
 Never commit, print, overwrite or delete `.env`. Add new variables to `.env.example`
 with placeholder values.
 
@@ -88,14 +95,25 @@ with placeholder values.
 - Match the existing style: single quotes, trailing commas (`.prettierrc`), one module
   per feature, logic in services and not in controllers.
 
+## Admin authentication
+
+- The admin signs in with passkeys (WebAuthn, `@simplewebauthn/server` 13, which
+  supports Node 20). `AuthService` keeps one-time challenges in `AdminChallenge` and
+  credentials in `AdminPasskey`; a successful ceremony returns a signed session token
+  (`SessionService`, HMAC-SHA256, 12 hours).
+- Every create, update and delete route, and `/s3/presigned-url`, has
+  `@UseGuards(AdminGuard)`. The guard needs a valid bearer token whose passkey still
+  exists, so removing a passkey ends its sessions. Put the guard on every new write route.
+- Public reads (`GET` lists and items, `/s3/download-url`, `/auth/status`) stay open.
+
 ## Known security gaps
 
 These already exist. Don't extend them, and fix them only when asked:
-- No route has authentication. Anyone can create, edit or delete content and request
-  upload URLs; the frontend's admin login is client-side only.
-- CORS allows every origin (`origin: '*'`).
+- CORS allows every origin (`origin: '*'`). Sessions are bearer tokens, not cookies, so
+  this doesn't expose them, but the API is callable from any site.
+- `/s3/download-url` signs a download URL for any key in the bucket, for anyone.
 - `ValidationPipe` has no `whitelist`/`forbidNonWhitelisted`, so unknown fields pass through.
-- `/s3/presigned-url` signs any filename and content type, with no size limit.
+- `/s3/presigned-url` (admin only) signs any filename and content type, with no size limit.
 When a task touches these areas, point out the gap instead of silently copying the pattern.
 
 ## Code

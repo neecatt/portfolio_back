@@ -51,3 +51,28 @@ model Resume {
   id          Int        @id @default(autoincrement())
   link        String
 }
+
+/// A WebAuthn credential that may sign in to the admin.
+model AdminPasskey {
+  /// The credential ID, base64url.
+  id         String    @id
+  publicKey  Bytes
+  counter    Int       @default(0)
+  transports String[]
+  deviceType String
+  backedUp   Boolean
+  name       String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
+
+/// A one-time WebAuthn challenge, deleted when it is used or expires.
+model AdminChallenge {
+  id        String   @id @default(uuid())
+  challenge String
+  kind      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
