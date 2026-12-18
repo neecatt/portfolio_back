@@ -22,7 +22,7 @@ model Education {
   title       String
   description String
   dateStarted DateTime
-  dateEnded   DateTime
+  dateEnded   DateTime?
   school      String
   location    String
   current     Boolean
