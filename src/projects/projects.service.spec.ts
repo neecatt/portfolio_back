@@ -172,7 +172,7 @@ describe('ProjectsService', () => {
       where: { id: 3 },
       data: {
         title: 'Edited',
-        techStack: { connectOrCreate: [] },
+        techStack: { set: [], connectOrCreate: [] },
       },
     });
     expect(prisma.projects.create).toHaveBeenCalledWith({
@@ -181,6 +181,19 @@ describe('ProjectsService', () => {
         description: 'Desc',
         techStack: { connectOrCreate: [] },
       },
+    });
+  });
+
+  it('replaces the tech stack on update, so removed tech is dropped', async () => {
+    prisma.projects.update.mockResolvedValue(makeProject());
+
+    await service.update(3, { techStack: ['Go'] });
+
+    expect(prisma.projects.update.mock.calls[0][0].data.techStack).toEqual({
+      set: [],
+      connectOrCreate: [
+        { where: { id: undefined, name: 'Go' }, create: { name: 'Go' } },
+      ],
     });
   });
 

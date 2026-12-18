@@ -164,8 +164,10 @@ export class ProjectsService {
       },
       data: {
         ...projectData,
+        // Replace the list: without `set`, removed tech stayed attached.
         ...(techStack && {
           techStack: {
+            set: [],
             connectOrCreate: techStackData,
           },
         }),

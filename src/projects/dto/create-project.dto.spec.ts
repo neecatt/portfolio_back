@@ -54,4 +54,30 @@ describe('CreateProjectDto', () => {
       'sortOrder',
     ]);
   });
+
+  it('accepts http(s) links and empty links', async () => {
+    expect(
+      await errorFields(CreateProjectDto, {
+        ...base,
+        githubLink: 'https://github.com/example/repo',
+        websiteLink: '',
+      }),
+    ).toEqual([]);
+    expect(await errorFields(UpdateProjectDto, { websiteLink: null })).toEqual(
+      [],
+    );
+  });
+
+  it('rejects links that are not http(s), such as javascript:', async () => {
+    expect(
+      await errorFields(CreateProjectDto, {
+        ...base,
+        githubLink: 'javascript:alert(1)',
+        websiteLink: 'ftp://example.com/file',
+      }),
+    ).toEqual(['githubLink', 'websiteLink']);
+    expect(
+      await errorFields(UpdateProjectDto, { websiteLink: 'example.com' }),
+    ).toEqual(['websiteLink']);
+  });
 });
