@@ -28,6 +28,7 @@
     "@nestjs/mapped-types": "*",
     "@nestjs/platform-express": "^9.0.0",
     "@prisma/client": "^6.6.0",
+    "@simplewebauthn/server": "^13.3.3",
     "@types/multer": "^1.4.7",
     "aws-sdk": "^2.1692.0",
     "class-transformer": "^0.5.1",
@@ -67,6 +68,9 @@
       "ts"
     ],
     "rootDir": "src",
+    "moduleNameMapper": {
+      "^src/(.*)$": "<rootDir>/$1"
+    },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
