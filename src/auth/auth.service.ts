@@ -1,8 +1,6 @@
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -26,8 +24,12 @@ type TChallengeKind = 'register' | 'login';
 
 /** How long a WebAuthn ceremony may take. */
 const CHALLENGE_MS = 5 * 60 * 1000;
-/** Unused challenges allowed at once; stops anonymous callers filling the table. */
-const MAX_OPEN_CHALLENGES = 50;
+/**
+ * Open challenges kept at once. Past this the oldest are dropped instead of
+ * refusing new ones, so a flood can't lock the admin out; the per-IP limit
+ * on /auth (AuthRateLimitGuard) keeps one caller from cycling them.
+ */
+const MAX_OPEN_CHALLENGES = 200;
 
 const TRANSPORTS: AuthenticatorTransportFuture[] = [
   'ble',
@@ -72,6 +74,25 @@ export class AuthService {
     };
   }
 
+  /**
+   * The session behind a bearer token, or null. Like AdminGuard, it also
+   * needs the passkey to still exist, so a removed passkey's session can't
+   * register a new one.
+   */
+  async sessionFromToken(token: string | null): Promise<TSession | null> {
+    const config = readAuthConfig();
+    const session =
+      config && token
+        ? this.sessions.verify(token, config.sessionSecret)
+        : null;
+    if (!session) return null;
+    const passkey = await this.prisma.adminPasskey.findUnique({
+      where: { id: session.passkeyId },
+      select: { id: true },
+    });
+    return passkey ? session : null;
+  }
+
   /** Registration is allowed with a live session, or with the setup token. */
   private assertMayRegister(
     config: TAuthConfig,
@@ -96,10 +117,14 @@ export class AuthService {
     });
     const open = await this.prisma.adminChallenge.count();
     if (open >= MAX_OPEN_CHALLENGES) {
-      throw new HttpException(
-        'Too many sign-in attempts in progress. Try again in a few minutes.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      const oldest = await this.prisma.adminChallenge.findMany({
+        orderBy: { createdAt: 'asc' },
+        take: open - MAX_OPEN_CHALLENGES + 1,
+        select: { id: true },
+      });
+      await this.prisma.adminChallenge.deleteMany({
+        where: { id: { in: oldest.map((row) => row.id) } },
+      });
     }
     const row = await this.prisma.adminChallenge.create({
       data: {

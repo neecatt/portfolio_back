@@ -9,31 +9,18 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { readAuthConfig } from './auth.config';
 import { AdminGuard, TAdminRequest, bearerToken } from './admin.guard';
 import { AuthService } from './auth.service';
+import { AuthRateLimitGuard } from './rate-limit.guard';
 import {
   LoginVerifyDto,
   RegisterOptionsDto,
   RegisterVerifyDto,
 } from './dto/auth.dto';
-import { SessionService, TSession } from './session.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly auth: AuthService,
-    private readonly sessions: SessionService,
-  ) {}
-
-  /** The session behind the request's token, if any. Never throws. */
-  private optionalSession(request: TAdminRequest): TSession | null {
-    const config = readAuthConfig();
-    const token = bearerToken(request);
-    return config && token
-      ? this.sessions.verify(token, config.sessionSecret)
-      : null;
-  }
+  constructor(private readonly auth: AuthService) {}
 
   @Get('status')
   status() {
@@ -42,33 +29,40 @@ export class AuthController {
 
   @Post('register/options')
   @HttpCode(200)
-  registerOptions(
+  @UseGuards(AuthRateLimitGuard)
+  async registerOptions(
     @Req() request: TAdminRequest,
     @Body() body: RegisterOptionsDto,
   ) {
     return this.auth.registrationOptions(
-      this.optionalSession(request),
+      await this.auth.sessionFromToken(bearerToken(request)),
       body.setupToken,
     );
   }
 
   @Post('register/verify')
   @HttpCode(200)
-  registerVerify(
+  @UseGuards(AuthRateLimitGuard)
+  async registerVerify(
     @Req() request: TAdminRequest,
     @Body() body: RegisterVerifyDto,
   ) {
-    return this.auth.verifyRegistration(this.optionalSession(request), body);
+    return this.auth.verifyRegistration(
+      await this.auth.sessionFromToken(bearerToken(request)),
+      body,
+    );
   }
 
   @Post('login/options')
   @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
   loginOptions() {
     return this.auth.loginOptions();
   }
 
   @Post('login/verify')
   @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
   loginVerify(@Body() body: LoginVerifyDto) {
     return this.auth.verifyLogin(body);
   }

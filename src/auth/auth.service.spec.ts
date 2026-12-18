@@ -47,7 +47,7 @@ describe('AuthService', () => {
       jest.Mock
     >;
     adminChallenge: Record<
-      'deleteMany' | 'count' | 'create' | 'findUnique' | 'delete',
+      'deleteMany' | 'count' | 'create' | 'findUnique' | 'findMany' | 'delete',
       jest.Mock
     >;
   };
@@ -82,6 +82,7 @@ describe('AuthService', () => {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockResolvedValue({ id: CHALLENGE_ID }),
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         delete: jest.fn().mockResolvedValue({}),
       },
     };
@@ -144,11 +145,21 @@ describe('AuthService', () => {
       ).resolves.toHaveProperty('challengeId', CHALLENGE_ID);
     });
 
-    it('refuses when too many challenges are open', async () => {
-      prisma.adminChallenge.count.mockResolvedValue(50);
-      await expect(service.registrationOptions(null, SETUP)).rejects.toThrow(
-        /Too many/,
+    it('drops the oldest challenges instead of refusing when full', async () => {
+      prisma.adminChallenge.count.mockResolvedValue(201);
+      prisma.adminChallenge.findMany.mockResolvedValue([
+        { id: 'old-1' },
+        { id: 'old-2' },
+      ]);
+      await expect(
+        service.registrationOptions(null, SETUP),
+      ).resolves.toHaveProperty('challengeId', CHALLENGE_ID);
+      expect(prisma.adminChallenge.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ orderBy: { createdAt: 'asc' }, take: 2 }),
       );
+      expect(prisma.adminChallenge.deleteMany).toHaveBeenLastCalledWith({
+        where: { id: { in: ['old-1', 'old-2'] } },
+      });
     });
 
     it('stores a verified passkey and signs in', async () => {
@@ -290,6 +301,31 @@ describe('AuthService', () => {
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(prisma.adminPasskey.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sessionFromToken', () => {
+    const sessions = new SessionService();
+
+    it('returns the session while its passkey exists', async () => {
+      prisma.adminPasskey.findUnique.mockResolvedValue({ id: 'cred-1' });
+      const { token } = sessions.issue('cred-1', 's'.repeat(32));
+      await expect(service.sessionFromToken(token)).resolves.toMatchObject({
+        passkeyId: 'cred-1',
+      });
+    });
+
+    it("ignores a removed passkey's session, so it can't add passkeys", async () => {
+      prisma.adminPasskey.findUnique.mockResolvedValue(null);
+      const { token } = sessions.issue('cred-1', 's'.repeat(32));
+      await expect(service.sessionFromToken(token)).resolves.toBeNull();
+    });
+
+    it('ignores missing and forged tokens', async () => {
+      await expect(service.sessionFromToken(null)).resolves.toBeNull();
+      const { token } = sessions.issue('cred-1', 'x'.repeat(32));
+      await expect(service.sessionFromToken(token)).resolves.toBeNull();
+      expect(prisma.adminPasskey.findUnique).not.toHaveBeenCalled();
     });
   });
 
