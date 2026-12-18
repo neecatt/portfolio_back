@@ -55,3 +55,12 @@ FROM (VALUES
   ('Demo · Junior Developer', 'Example Works', '2020 — 2021', ARRAY['Built internal tools with React and Node.js.'], false, 4)
 ) AS v(job_title, company, date, description, latest, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM "Experience" e WHERE e."jobTitle" = v.job_title);
+
+-- Education
+INSERT INTO "Education" (title, description, "dateStarted", "dateEnded", school, location, current)
+SELECT v.title, v.description, v.date_started::timestamp, v.date_ended::timestamp, v.school, v.location, v.current
+FROM (VALUES
+  ('Demo · M.Sc. Artificial Intelligence', E'Focus on speech and language models.\nThesis on efficient transformer inference.', '2024-10-01', NULL, 'Example Technical University', 'Example City', true),
+  ('Demo · B.Sc. Computer Science', E'Distributed systems, databases and machine learning.\nGraduated with a project on recommender systems.', '2019-09-01', '2023-07-31', 'Example University', 'Example Town', false)
+) AS v(title, description, date_started, date_ended, school, location, current)
+WHERE NOT EXISTS (SELECT 1 FROM "Education" e WHERE e.title = v.title);

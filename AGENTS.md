@@ -1,6 +1,6 @@
 # Agent instructions: portfolio-back
 
-REST API for the portfolio: projects, work experience, the résumé link, and R2
+REST API for the portfolio: projects, work experience, education, the résumé link, and R2
 upload/download URLs. This is its own Git repo (`neecatt/portfolio_back`). When it's checked
 out inside `../portfolio`, the root AGENTS.md there explains the Docker stack and how the
 frontend uses this API.
@@ -13,7 +13,7 @@ DTOs, AWS SDK v2 pointed at Cloudflare R2, Jest + Supertest. Runs on Node 20.
 ## Paths
 
 - `src/main.ts`: bootstrap: CORS, global `ValidationPipe`, listens on `PORT` (default 3000).
-- `src/<feature>/`: `projects`, `experience`, `resume`, `s3`. Each has a module,
+- `src/<feature>/`: `projects`, `experience`, `education`, `resume`, `s3`. Each has a module,
   controller, service and `dto/`.
 - `src/prisma/`: `PrismaService` and its module.
 - `prisma/schema.prisma`: data model. `prisma/migrations/`: SQL migrations.
