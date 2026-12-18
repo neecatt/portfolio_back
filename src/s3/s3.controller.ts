@@ -19,7 +19,7 @@ export class S3Controller {
 
   @Get('download-url')
   async getDownloadUrl(@Query('filename') filename: string) {
-    const url = await this.s3Service.generateDownloadUrl(filename);
+    const url = await this.s3Service.generateResumeDownloadUrl(filename);
     return { url };
   }
 }

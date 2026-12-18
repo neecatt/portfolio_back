@@ -1,12 +1,13 @@
 // r2.service.ts
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
 import * as AWS from 'aws-sdk';
 
 @Injectable()
 export class S3Service {
   private readonly s3: AWS.S3;
 
-  constructor() {
+  constructor(private readonly prisma: PrismaService) {
     const config: AWS.S3.ClientConfiguration = {
       accessKeyId: process.env.S3_ACCESS_KEY_ID,
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
@@ -30,6 +31,24 @@ export class S3Service {
     };
 
     return this.s3.getSignedUrlPromise('putObject', params);
+  }
+
+  /**
+   * A download URL for the résumé. Anyone may ask, so only keys a Resume row
+   * points at are signed; other objects in the bucket stay private.
+   */
+  async generateResumeDownloadUrl(filename: string) {
+    const resume =
+      typeof filename === 'string' && filename !== ''
+        ? await this.prisma.resume.findFirst({
+            where: { link: filename },
+            select: { id: true },
+          })
+        : null;
+    if (!resume) {
+      throw new NotFoundException('No résumé with that file.');
+    }
+    return this.generateDownloadUrl(filename);
   }
 
   async generateDownloadUrl(filename: string) {
